@@ -12,6 +12,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from math import ceil
 from pathlib import Path, PurePosixPath
 
 
@@ -400,18 +401,31 @@ def split_groups(groups: list) -> dict:
 
 
 def write_topic(directory: Path, splits: dict) -> dict:
-    """Write the split manifests and return their counts and time bounds."""
+    """Write model inputs and per-split audit tables from the same cutoff groups."""
     directory.mkdir()
     details = {}
-    for split, groups in splits.items():
-        with (directory / f"{split}.csv").open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.writer(stream)
-            writer.writerow(SAMPLE_FIELDS)
-            for _, samples in groups:
-                writer.writerows(samples)
-        details[split] = {"cutoffs": len(groups), "samples": sum(len(rows) for _, rows in groups),
-                          "first_cutoff_utc": groups[0][0].isoformat(),
-                          "last_cutoff_utc": groups[-1][0].isoformat()}
+    with (
+        (directory / "samples.csv").open("x", encoding="utf-8", newline="") as sample_stream,
+        (directory / "splits.csv").open("x", encoding="utf-8", newline="") as split_stream,
+    ):
+        sample_writer = csv.writer(sample_stream)
+        sample_writer.writerow(("cascade_id", "cutoff", "target"))
+        split_writer = csv.writer(split_stream)
+        split_writer.writerow(("cutoff", "split", "sample_count"))
+        for split, groups in splits.items():
+            with (directory / f"{split}.csv").open("x", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(SAMPLE_FIELDS)
+                for cutoff, samples in groups:
+                    writer.writerows(samples)
+                    # Use the first integer timestamp in the target window.
+                    cutoff_seconds = ceil(cutoff.timestamp())
+                    split_writer.writerow((cutoff_seconds, split, len(samples)))
+                    sample_writer.writerows((cascade_id, cutoff_seconds, target)
+                                            for cascade_id, _, _, _, target in samples)
+            details[split] = {"cutoffs": len(groups), "samples": sum(len(rows) for _, rows in groups),
+                              "first_cutoff_utc": groups[0][0].isoformat(),
+                              "last_cutoff_utc": groups[-1][0].isoformat()}
     return details
 
 
