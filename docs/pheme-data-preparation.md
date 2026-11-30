@@ -21,6 +21,8 @@ Place the prepared inputs for each topic in `data/C/` or `data/D/`. The [dataset
 
 Each sample identifies a cascade and a prediction cutoff in UTC Unix seconds. Its target counts new qualifying interactions during the six-hour window starting at that cutoff. Each cutoff belongs to one partition. Use the corresponding `splits.csv` to preserve the train, validation and test assignments when running a study evaluation.
 
+For each topic with a valid split, the split script writes `samples.csv` and `splits.csv` in the evaluator's input format. Place them beside the topic's prepared `profiles.csv` and `events.jsonl`, and pass `splits.csv` with `--split-file`. The per-split `train.csv`, `validation.csv` and `test.csv` files are also available for inspection.
+
 ## Check the original veracity labels
 
 ```bash
